@@ -1,0 +1,14 @@
+{
+  "skill_name": "rollback_decision",
+  "version": "1.0",
+  "include_examples": true,
+  "output_schema": {
+    "properties": {
+      "decision": {"type": "string", "enum": ["rollback", "continue"]},
+      "confidence": {"type": "number"},
+      "urgency": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+      "contributing_factors": {"type": "array"}
+    },
+    "required": ["decision", "confidence", "urgency", "contributing_factors"]
+  }
+}

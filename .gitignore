@@ -1,0 +1,12 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment variables (safety net — .env lives in parent dir)
+.env
+
+# OS artifacts
+.DS_Store
+Thumbs.db

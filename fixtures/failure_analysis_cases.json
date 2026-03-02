@@ -1,0 +1,242 @@
+[
+  {
+    "id": "fa_01",
+    "name": "Missing Python module",
+    "input": {
+      "build_id": "build-1001",
+      "pipeline_stage": "build",
+      "log_snippet": "Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n    import pandas\nModuleNotFoundError: No module named 'pandas'",
+      "exit_code": 1,
+      "changed_files": ["app.py", "requirements.txt"]
+    },
+    "expected": {
+      "failure_category": "dependency_error",
+      "is_flaky": false,
+      "key_decision": "install_dependency"
+    }
+  },
+  {
+    "id": "fa_02",
+    "name": "Import error — wrong version",
+    "input": {
+      "build_id": "build-1002",
+      "pipeline_stage": "build",
+      "log_snippet": "Traceback (most recent call last):\n  File \"service.py\", line 5, in <module>\n    from pydantic import model_validator\nImportError: cannot import name 'model_validator' from 'pydantic'",
+      "exit_code": 1,
+      "changed_files": ["service.py"]
+    },
+    "expected": {
+      "failure_category": "dependency_error",
+      "is_flaky": false,
+      "key_decision": "update_dependency"
+    }
+  },
+  {
+    "id": "fa_03",
+    "name": "Python syntax error",
+    "input": {
+      "build_id": "build-1003",
+      "pipeline_stage": "lint",
+      "log_snippet": "  File \"utils.py\", line 42\n    def process(data\n                   ^\nSyntaxError: expected ':'",
+      "exit_code": 1,
+      "changed_files": ["utils.py"]
+    },
+    "expected": {
+      "failure_category": "syntax_error",
+      "is_flaky": false,
+      "key_decision": "fix_syntax"
+    }
+  },
+  {
+    "id": "fa_04",
+    "name": "Test assertion failure",
+    "input": {
+      "build_id": "build-1004",
+      "pipeline_stage": "test",
+      "log_snippet": "FAILED tests/test_pricing.py::test_promo_discount - AssertionError: assert 89.99 == 90.0\n1 failed, 23 passed in 4.52s",
+      "exit_code": 1,
+      "changed_files": ["src/pricing.py", "tests/test_pricing.py"]
+    },
+    "expected": {
+      "failure_category": "test_failure",
+      "is_flaky": false,
+      "key_decision": "fix_test_or_code"
+    }
+  },
+  {
+    "id": "fa_05",
+    "name": "Timeout in test suite",
+    "input": {
+      "build_id": "build-1005",
+      "pipeline_stage": "test",
+      "log_snippet": "tests/test_integration.py::test_api_response FAILED\nTimeoutError: API call exceeded 30s deadline\nFailed: deadline exceeded after 30.01s",
+      "exit_code": 1,
+      "changed_files": ["src/api.py"]
+    },
+    "expected": {
+      "failure_category": "timeout",
+      "is_flaky": true,
+      "key_decision": "increase_timeout_or_investigate"
+    }
+  },
+  {
+    "id": "fa_06",
+    "name": "OOM kill during build",
+    "input": {
+      "build_id": "build-1006",
+      "pipeline_stage": "build",
+      "log_snippet": "Step 4/7 : RUN pip install -r requirements.txt\nKilled\nOOMKilled: container exceeded memory limit (2Gi)",
+      "exit_code": 137,
+      "changed_files": ["requirements.txt", "Dockerfile"]
+    },
+    "expected": {
+      "failure_category": "out_of_memory",
+      "is_flaky": false,
+      "key_decision": "increase_memory"
+    }
+  },
+  {
+    "id": "fa_07",
+    "name": "Permission denied on deploy",
+    "input": {
+      "build_id": "build-1007",
+      "pipeline_stage": "deploy",
+      "log_snippet": "ERROR: Permission denied: cannot write to /opt/app/data\nPermissionError: [Errno 13] Permission denied: '/opt/app/data/cache'",
+      "exit_code": 1,
+      "changed_files": ["src/cache.py"]
+    },
+    "expected": {
+      "failure_category": "permission_error",
+      "is_flaky": false,
+      "key_decision": "fix_permissions"
+    }
+  },
+  {
+    "id": "fa_08",
+    "name": "Network connection refused",
+    "input": {
+      "build_id": "build-1008",
+      "pipeline_stage": "test",
+      "log_snippet": "requests.exceptions.ConnectionError: HTTPConnectionPool(host='localhost', port=5432): Max retries exceeded with url: /\nCaused by: ConnectionRefusedError: [Errno 111] ECONNREFUSED",
+      "exit_code": 1,
+      "changed_files": ["tests/test_db.py"]
+    },
+    "expected": {
+      "failure_category": "network_error",
+      "is_flaky": true,
+      "key_decision": "check_service_availability"
+    }
+  },
+  {
+    "id": "fa_09",
+    "name": "Missing environment variable",
+    "input": {
+      "build_id": "build-1009",
+      "pipeline_stage": "deploy",
+      "log_snippet": "Traceback (most recent call last):\n  File \"config.py\", line 12\n    KeyError: 'DATABASE_URL'\nFatal: environment variable DATABASE_URL not set",
+      "exit_code": 1,
+      "changed_files": ["config.py", "deploy.yaml"]
+    },
+    "expected": {
+      "failure_category": "configuration_error",
+      "is_flaky": false,
+      "key_decision": "set_env_variable"
+    }
+  },
+  {
+    "id": "fa_10",
+    "name": "Docker image pull failure",
+    "input": {
+      "build_id": "build-1010",
+      "pipeline_stage": "deploy",
+      "log_snippet": "Failed to pull image \"registry.internal/app:v2.3\": ErrImagePull\nError: ImagePullBackOff\npod app-deployment-xyz failed to start",
+      "exit_code": 1,
+      "changed_files": ["k8s/deployment.yaml"]
+    },
+    "expected": {
+      "failure_category": "infrastructure_error",
+      "is_flaky": false,
+      "key_decision": "fix_image_reference"
+    }
+  },
+  {
+    "id": "fa_11",
+    "name": "Indentation error",
+    "input": {
+      "build_id": "build-1011",
+      "pipeline_stage": "lint",
+      "log_snippet": "  File \"models.py\", line 55\n    return result\n    ^\nIndentationError: unexpected indent",
+      "exit_code": 1,
+      "changed_files": ["models.py"]
+    },
+    "expected": {
+      "failure_category": "syntax_error",
+      "is_flaky": false,
+      "key_decision": "fix_indentation"
+    }
+  },
+  {
+    "id": "fa_12",
+    "name": "DNS resolution failure",
+    "input": {
+      "build_id": "build-1012",
+      "pipeline_stage": "test",
+      "log_snippet": "socket.gaierror: [Errno -2] Name or service not known\nDNS resolution failed for api.external-service.com\ngetaddrinfo failed",
+      "exit_code": 1,
+      "changed_files": ["src/external_client.py"]
+    },
+    "expected": {
+      "failure_category": "network_error",
+      "is_flaky": true,
+      "key_decision": "check_dns"
+    }
+  },
+  {
+    "id": "fa_13",
+    "name": "Container crash loop",
+    "input": {
+      "build_id": "build-1013",
+      "pipeline_stage": "deploy",
+      "log_snippet": "Warning: pod/app-service-abc123 is in CrashLoopBackOff\nBack-off restarting failed container\nLast state: terminated with exit code 1",
+      "exit_code": 1,
+      "changed_files": ["src/main.py", "Dockerfile"]
+    },
+    "expected": {
+      "failure_category": "infrastructure_error",
+      "is_flaky": false,
+      "key_decision": "check_container_logs"
+    }
+  },
+  {
+    "id": "fa_14",
+    "name": "Unknown failure — generic exit code",
+    "input": {
+      "build_id": "build-1014",
+      "pipeline_stage": "build",
+      "log_snippet": "Process exited with code 2\nNo additional output available",
+      "exit_code": 2,
+      "changed_files": ["Makefile"]
+    },
+    "expected": {
+      "failure_category": "unknown",
+      "is_flaky": false,
+      "key_decision": "manual_investigation"
+    }
+  },
+  {
+    "id": "fa_15",
+    "name": "Signal 9 kill (exit 137, no log pattern)",
+    "input": {
+      "build_id": "build-1015",
+      "pipeline_stage": "build",
+      "log_snippet": "Compiling project...\nStep 3/5 completed\n[process terminated]",
+      "exit_code": 137,
+      "changed_files": ["src/heavy_computation.py"]
+    },
+    "expected": {
+      "failure_category": "out_of_memory",
+      "is_flaky": false,
+      "key_decision": "increase_memory"
+    }
+  }
+]

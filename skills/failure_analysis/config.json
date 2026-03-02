@@ -1,0 +1,15 @@
+{
+  "skill_name": "failure_analysis",
+  "version": "1.0",
+  "include_examples": true,
+  "output_schema": {
+    "properties": {
+      "failure_category": {"type": "string"},
+      "root_cause": {"type": "string"},
+      "recommended_action": {"type": "string"},
+      "is_flaky": {"type": "boolean"},
+      "confidence": {"type": "number"}
+    },
+    "required": ["failure_category", "root_cause", "recommended_action", "is_flaky", "confidence"]
+  }
+}

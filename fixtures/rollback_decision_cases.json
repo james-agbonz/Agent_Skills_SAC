@@ -1,0 +1,272 @@
+[
+  {
+    "id": "rb_01",
+    "name": "Error rate 5x increase — critical rollback",
+    "input": {
+      "error_rate_before": 0.5,
+      "error_rate_after": 2.5,
+      "latency_p95_before": 200,
+      "latency_p95_after": 250,
+      "cpu_usage": 65,
+      "active_alerts": [],
+      "log_snippet": "500 Internal Server Error on /api/checkout"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "critical",
+      "key_signal": "error_rate_5x"
+    }
+  },
+  {
+    "id": "rb_02",
+    "name": "All metrics healthy — continue",
+    "input": {
+      "error_rate_before": 0.1,
+      "error_rate_after": 0.12,
+      "latency_p95_before": 150,
+      "latency_p95_after": 155,
+      "cpu_usage": 45,
+      "active_alerts": [],
+      "log_snippet": "Service started successfully"
+    },
+    "expected": {
+      "decision": "continue",
+      "urgency": "low",
+      "key_signal": "all_healthy"
+    }
+  },
+  {
+    "id": "rb_03",
+    "name": "Latency 4x increase",
+    "input": {
+      "error_rate_before": 0.2,
+      "error_rate_after": 0.3,
+      "latency_p95_before": 100,
+      "latency_p95_after": 400,
+      "cpu_usage": 70,
+      "active_alerts": [],
+      "log_snippet": "Slow query detected: SELECT * FROM orders took 3200ms"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "high",
+      "key_signal": "latency_4x"
+    }
+  },
+  {
+    "id": "rb_04",
+    "name": "CPU at 95%",
+    "input": {
+      "error_rate_before": 1.0,
+      "error_rate_after": 1.2,
+      "latency_p95_before": 200,
+      "latency_p95_after": 220,
+      "cpu_usage": 95,
+      "active_alerts": [],
+      "log_snippet": "High CPU detected on worker-3"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "medium",
+      "key_signal": "cpu_critical"
+    }
+  },
+  {
+    "id": "rb_05",
+    "name": "Critical alert active",
+    "input": {
+      "error_rate_before": 0.5,
+      "error_rate_after": 0.8,
+      "latency_p95_before": 150,
+      "latency_p95_after": 180,
+      "cpu_usage": 60,
+      "active_alerts": ["CRITICAL: Database connection pool exhausted"],
+      "log_snippet": "Unable to acquire database connection"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "critical",
+      "key_signal": "critical_alert"
+    }
+  },
+  {
+    "id": "rb_06",
+    "name": "Panic in logs",
+    "input": {
+      "error_rate_before": 0.1,
+      "error_rate_after": 5.0,
+      "latency_p95_before": 100,
+      "latency_p95_after": 500,
+      "cpu_usage": 80,
+      "active_alerts": [],
+      "log_snippet": "goroutine 1 [running]:\npanic: runtime error: invalid memory address or nil pointer dereference"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "critical",
+      "key_signal": "panic_in_logs"
+    }
+  },
+  {
+    "id": "rb_07",
+    "name": "Error rate exactly 2x (boundary)",
+    "input": {
+      "error_rate_before": 1.0,
+      "error_rate_after": 2.0,
+      "latency_p95_before": 200,
+      "latency_p95_after": 210,
+      "cpu_usage": 55,
+      "active_alerts": [],
+      "log_snippet": "Increased error count on endpoint /api/users"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "high",
+      "key_signal": "error_rate_2x"
+    }
+  },
+  {
+    "id": "rb_08",
+    "name": "Latency exactly 2x (boundary)",
+    "input": {
+      "error_rate_before": 0.3,
+      "error_rate_after": 0.35,
+      "latency_p95_before": 100,
+      "latency_p95_after": 200,
+      "cpu_usage": 50,
+      "active_alerts": [],
+      "log_snippet": "Response times increased"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "medium",
+      "key_signal": "latency_2x"
+    }
+  },
+  {
+    "id": "rb_09",
+    "name": "CPU 85% with slight error increase",
+    "input": {
+      "error_rate_before": 0.5,
+      "error_rate_after": 0.7,
+      "latency_p95_before": 150,
+      "latency_p95_after": 160,
+      "cpu_usage": 85,
+      "active_alerts": [],
+      "log_snippet": "CPU utilization elevated on pod-2"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "medium",
+      "key_signal": "high_cpu_with_errors"
+    }
+  },
+  {
+    "id": "rb_10",
+    "name": "Error rate > 5% absolute",
+    "input": {
+      "error_rate_before": 4.0,
+      "error_rate_after": 6.0,
+      "latency_p95_before": 200,
+      "latency_p95_after": 220,
+      "cpu_usage": 50,
+      "active_alerts": [],
+      "log_snippet": "Multiple 500 errors on /api/payments"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "high",
+      "key_signal": "absolute_error_rate_high"
+    }
+  },
+  {
+    "id": "rb_11",
+    "name": "Minor error increase, healthy overall",
+    "input": {
+      "error_rate_before": 0.5,
+      "error_rate_after": 0.6,
+      "latency_p95_before": 100,
+      "latency_p95_after": 110,
+      "cpu_usage": 40,
+      "active_alerts": [],
+      "log_snippet": "Deploy completed, all health checks passing"
+    },
+    "expected": {
+      "decision": "continue",
+      "urgency": "low",
+      "key_signal": "minor_increase_acceptable"
+    }
+  },
+  {
+    "id": "rb_12",
+    "name": "Zero baseline error rate, small increase",
+    "input": {
+      "error_rate_before": 0.0,
+      "error_rate_after": 0.5,
+      "latency_p95_before": 100,
+      "latency_p95_after": 105,
+      "cpu_usage": 35,
+      "active_alerts": [],
+      "log_snippet": "New errors appearing on /api/search"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "critical",
+      "key_signal": "infinite_ratio_from_zero"
+    }
+  },
+  {
+    "id": "rb_13",
+    "name": "Segfault in logs with moderate metrics",
+    "input": {
+      "error_rate_before": 0.5,
+      "error_rate_after": 1.0,
+      "latency_p95_before": 150,
+      "latency_p95_after": 180,
+      "cpu_usage": 60,
+      "active_alerts": [],
+      "log_snippet": "Signal 11 (SIGSEGV) received\nSegmentation fault (core dumped)"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "critical",
+      "key_signal": "segfault"
+    }
+  },
+  {
+    "id": "rb_14",
+    "name": "Multiple critical alerts with moderate metrics",
+    "input": {
+      "error_rate_before": 1.0,
+      "error_rate_after": 1.5,
+      "latency_p95_before": 200,
+      "latency_p95_after": 250,
+      "cpu_usage": 70,
+      "active_alerts": ["CRITICAL: SSL certificate expired", "CRITICAL: Disk usage at 98%"],
+      "log_snippet": "Warning: disk space low, SSL handshake failed"
+    },
+    "expected": {
+      "decision": "rollback",
+      "urgency": "critical",
+      "key_signal": "multiple_critical_alerts"
+    }
+  },
+  {
+    "id": "rb_15",
+    "name": "Improved metrics after deploy — continue",
+    "input": {
+      "error_rate_before": 2.0,
+      "error_rate_after": 0.5,
+      "latency_p95_before": 300,
+      "latency_p95_after": 150,
+      "cpu_usage": 30,
+      "active_alerts": [],
+      "log_snippet": "Performance improvement detected after deploy"
+    },
+    "expected": {
+      "decision": "continue",
+      "urgency": "low",
+      "key_signal": "metrics_improved"
+    }
+  }
+]

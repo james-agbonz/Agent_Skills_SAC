@@ -1,0 +1,14 @@
+{
+  "skill_name": "deployment_planning",
+  "version": "1.0",
+  "include_examples": true,
+  "output_schema": {
+    "properties": {
+      "steps": {"type": "array"},
+      "overall_risk": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+      "estimated_downtime_minutes": {"type": "integer"},
+      "requires_maintenance_window": {"type": "boolean"}
+    },
+    "required": ["steps", "overall_risk", "estimated_downtime_minutes", "requires_maintenance_window"]
+  }
+}

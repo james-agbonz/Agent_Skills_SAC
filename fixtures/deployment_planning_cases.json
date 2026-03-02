@@ -1,0 +1,287 @@
+[
+  {
+    "id": "dp_01",
+    "name": "Simple deploy, no migration, no dependencies",
+    "input": {
+      "repo_name": "payment-service",
+      "branch": "main",
+      "commit_sha": "abc123",
+      "changed_files": ["src/handler.py"],
+      "has_db_migration": false,
+      "dependent_services": [],
+      "environment": "staging"
+    },
+    "expected": {
+      "overall_risk": "low",
+      "requires_maintenance_window": false,
+      "step_count": 2,
+      "key_decision": "deploy_without_migration"
+    }
+  },
+  {
+    "id": "dp_02",
+    "name": "Deploy with DB migration to production",
+    "input": {
+      "repo_name": "order-service",
+      "branch": "release/v2.1",
+      "commit_sha": "def456",
+      "changed_files": ["migrations/002_add_index.sql", "src/models.py"],
+      "has_db_migration": true,
+      "dependent_services": ["payment-service"],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "critical",
+      "requires_maintenance_window": true,
+      "step_count": 5,
+      "key_decision": "migration_first"
+    }
+  },
+  {
+    "id": "dp_03",
+    "name": "Deploy with 4 dependent services",
+    "input": {
+      "repo_name": "api-gateway",
+      "branch": "main",
+      "commit_sha": "ghi789",
+      "changed_files": ["src/routes.py", "src/middleware.py"],
+      "has_db_migration": false,
+      "dependent_services": ["order-service", "payment-service", "inventory-service", "shipping-service"],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "high",
+      "requires_maintenance_window": false,
+      "step_count": 10,
+      "key_decision": "health_check_all_deps"
+    }
+  },
+  {
+    "id": "dp_04",
+    "name": "Dev environment simple deploy",
+    "input": {
+      "repo_name": "user-service",
+      "branch": "feature/login",
+      "commit_sha": "jkl012",
+      "changed_files": ["src/auth.py"],
+      "has_db_migration": false,
+      "dependent_services": [],
+      "environment": "development"
+    },
+    "expected": {
+      "overall_risk": "low",
+      "requires_maintenance_window": false,
+      "step_count": 2,
+      "key_decision": "deploy_without_migration"
+    }
+  },
+  {
+    "id": "dp_05",
+    "name": "Migration in staging with 1 dependency",
+    "input": {
+      "repo_name": "inventory-service",
+      "branch": "main",
+      "commit_sha": "mno345",
+      "changed_files": ["migrations/003_add_column.sql", "src/stock.py"],
+      "has_db_migration": true,
+      "dependent_services": ["order-service"],
+      "environment": "staging"
+    },
+    "expected": {
+      "overall_risk": "high",
+      "requires_maintenance_window": false,
+      "step_count": 5,
+      "key_decision": "migration_first"
+    }
+  },
+  {
+    "id": "dp_06",
+    "name": "Production deploy with 2 dependencies, no migration",
+    "input": {
+      "repo_name": "notification-service",
+      "branch": "main",
+      "commit_sha": "pqr678",
+      "changed_files": ["src/email.py", "src/sms.py"],
+      "has_db_migration": false,
+      "dependent_services": ["order-service", "user-service"],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "medium",
+      "requires_maintenance_window": false,
+      "step_count": 6,
+      "key_decision": "health_check_deps"
+    }
+  },
+  {
+    "id": "dp_07",
+    "name": "Migration + 5 dependent services in production",
+    "input": {
+      "repo_name": "core-platform",
+      "branch": "release/v3.0",
+      "commit_sha": "stu901",
+      "changed_files": ["migrations/010_schema_change.sql", "src/core.py", "src/api.py"],
+      "has_db_migration": true,
+      "dependent_services": ["order-service", "payment-service", "inventory-service", "shipping-service", "notification-service"],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "critical",
+      "requires_maintenance_window": true,
+      "step_count": 13,
+      "key_decision": "migration_first_many_deps"
+    }
+  },
+  {
+    "id": "dp_08",
+    "name": "Config-only change to staging",
+    "input": {
+      "repo_name": "config-service",
+      "branch": "main",
+      "commit_sha": "vwx234",
+      "changed_files": ["config/settings.yaml"],
+      "has_db_migration": false,
+      "dependent_services": [],
+      "environment": "staging"
+    },
+    "expected": {
+      "overall_risk": "low",
+      "requires_maintenance_window": false,
+      "step_count": 2,
+      "key_decision": "simple_deploy"
+    }
+  },
+  {
+    "id": "dp_09",
+    "name": "Frontend deploy with no backend dependencies",
+    "input": {
+      "repo_name": "web-frontend",
+      "branch": "main",
+      "commit_sha": "yza567",
+      "changed_files": ["src/App.tsx", "src/components/Header.tsx"],
+      "has_db_migration": false,
+      "dependent_services": [],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "medium",
+      "requires_maintenance_window": false,
+      "step_count": 2,
+      "key_decision": "deploy_without_migration"
+    }
+  },
+  {
+    "id": "dp_10",
+    "name": "Hotfix to production with migration",
+    "input": {
+      "repo_name": "payment-service",
+      "branch": "hotfix/fix-charge",
+      "commit_sha": "bcd890",
+      "changed_files": ["migrations/005_fix_decimal.sql", "src/charge.py"],
+      "has_db_migration": true,
+      "dependent_services": ["order-service"],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "critical",
+      "requires_maintenance_window": true,
+      "step_count": 5,
+      "key_decision": "migration_first"
+    }
+  },
+  {
+    "id": "dp_11",
+    "name": "Multi-file change no migration staging",
+    "input": {
+      "repo_name": "search-service",
+      "branch": "feature/elasticsearch",
+      "commit_sha": "efg123",
+      "changed_files": ["src/index.py", "src/query.py", "src/ranking.py", "tests/test_search.py"],
+      "has_db_migration": false,
+      "dependent_services": ["api-gateway"],
+      "environment": "staging"
+    },
+    "expected": {
+      "overall_risk": "low",
+      "requires_maintenance_window": false,
+      "step_count": 4,
+      "key_decision": "health_check_deps"
+    }
+  },
+  {
+    "id": "dp_12",
+    "name": "Deploy with 3 dependencies (boundary case)",
+    "input": {
+      "repo_name": "auth-service",
+      "branch": "main",
+      "commit_sha": "hij456",
+      "changed_files": ["src/oauth.py"],
+      "has_db_migration": false,
+      "dependent_services": ["user-service", "api-gateway", "admin-panel"],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "medium",
+      "requires_maintenance_window": false,
+      "step_count": 8,
+      "key_decision": "health_check_all_deps"
+    }
+  },
+  {
+    "id": "dp_13",
+    "name": "Infrastructure change dev environment",
+    "input": {
+      "repo_name": "infra-config",
+      "branch": "feature/k8s-update",
+      "commit_sha": "klm789",
+      "changed_files": ["k8s/deployment.yaml", "k8s/service.yaml"],
+      "has_db_migration": false,
+      "dependent_services": [],
+      "environment": "development"
+    },
+    "expected": {
+      "overall_risk": "low",
+      "requires_maintenance_window": false,
+      "step_count": 2,
+      "key_decision": "simple_deploy"
+    }
+  },
+  {
+    "id": "dp_14",
+    "name": "Migration only, no code changes, staging",
+    "input": {
+      "repo_name": "analytics-service",
+      "branch": "main",
+      "commit_sha": "nop012",
+      "changed_files": ["migrations/001_initial.sql"],
+      "has_db_migration": true,
+      "dependent_services": [],
+      "environment": "staging"
+    },
+    "expected": {
+      "overall_risk": "high",
+      "requires_maintenance_window": false,
+      "step_count": 3,
+      "key_decision": "migration_first"
+    }
+  },
+  {
+    "id": "dp_15",
+    "name": "Large deploy with migration and 6 deps to production",
+    "input": {
+      "repo_name": "monolith-legacy",
+      "branch": "release/v10.0",
+      "commit_sha": "qrs345",
+      "changed_files": ["migrations/050_big_refactor.sql", "src/main.py", "src/api.py", "src/models.py", "src/utils.py"],
+      "has_db_migration": true,
+      "dependent_services": ["svc-a", "svc-b", "svc-c", "svc-d", "svc-e", "svc-f"],
+      "environment": "production"
+    },
+    "expected": {
+      "overall_risk": "critical",
+      "requires_maintenance_window": true,
+      "step_count": 15,
+      "key_decision": "migration_first_many_deps"
+    }
+  }
+]
