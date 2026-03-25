@@ -149,6 +149,7 @@ def run_skill_experiment(
     n_runs: int,
     model: str = None,
     few_shot: bool = True,
+    reflect: bool = False,
 ) -> Dict:
     """Run a full experiment for one skill."""
     skill = SKILLS[skill_name]
@@ -185,7 +186,7 @@ def run_skill_experiment(
         for run_idx in range(n_runs):
             try:
                 agent_kwargs = {"vendor": vendor, "temperature": temperature,
-                               "few_shot": few_shot}
+                               "few_shot": few_shot, "reflect": reflect}
                 if model:
                     agent_kwargs["model"] = model
 
@@ -376,6 +377,7 @@ def run_skill_experiment(
         "model": model,
         "temperature": temperature,
         "few_shot": few_shot,
+        "reflect": reflect,
         "n_runs_per_case": n_runs,
         "n_cases": len(cases),
         "summary": summary,
@@ -498,7 +500,7 @@ NVIDIA_MODELS = {
 }
 
 
-def _save_and_log(all_results, vendor, model, temperatures, n_runs, output_dir, few_shot=True):
+def _save_and_log(all_results, vendor, model, temperatures, n_runs, output_dir, few_shot=True, reflect=False):
     """Save one results JSON and append to EXPERIMENTS.md."""
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     model_slug = (model or "default").replace("/", "-").replace(".", "_")[:40]
@@ -520,6 +522,7 @@ def _save_and_log(all_results, vendor, model, temperatures, n_runs, output_dir, 
                 "temperatures": temperatures,
                 "runs_per_case": n_runs,
                 "few_shot": few_shot,
+                "reflect": reflect,
                 "skills": [r["skill"] for r in all_results],
                 "timestamp": timestamp,
                 "total_experiment_emissions_kg_co2": round(
@@ -557,10 +560,13 @@ def main():
                         help="Run temperature sweep (0.0, 0.3, 0.5, 0.7, 1.0)")
     parser.add_argument("--zero-shot", action="store_true",
                         help="Disable few-shot examples in agent prompts (zero-shot mode)")
+    parser.add_argument("--reflect", action="store_true",
+                        help="Enable reflection loop: agent self-critiques and refines its answer")
     parser.add_argument("--output-dir", default="results", help="Output directory")
     args = parser.parse_args()
 
     few_shot = not args.zero_shot
+    reflect = args.reflect
 
     os.makedirs(os.path.join(os.path.dirname(__file__), args.output_dir), exist_ok=True)
     temperatures = [0.0, 0.3, 0.5, 0.7, 1.0] if args.sweep else [args.temperature]
@@ -592,12 +598,13 @@ def main():
                     n_runs=args.runs,
                     model=model,
                     few_shot=few_shot,
+                    reflect=reflect,
                 )
                 all_results.append(result)
 
         print_summary_table(all_results)
         _save_and_log(all_results, args.vendor, model, temperatures, args.runs,
-                      args.output_dir, few_shot=few_shot)
+                      args.output_dir, few_shot=few_shot, reflect=reflect)
 
 
 if __name__ == "__main__":

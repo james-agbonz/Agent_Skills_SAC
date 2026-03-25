@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "Agent Skills"
+    orgId: 1
+    folder: "Agent Skills"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards

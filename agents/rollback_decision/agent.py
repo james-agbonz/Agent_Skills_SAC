@@ -5,13 +5,13 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
-from agents.base_agent import run_agent_skill, load_skill
+from agents.base_agent import run_agent_skill, run_agent_skill_with_reflection, load_skill
 from schemas.rollback_decision import RollbackDecisionInput
 
 
 def decide_rollback(inp: RollbackDecisionInput, vendor: str = "ollama",
                     temperature: float = 0.0, model: str = None,
-                    few_shot: bool = True) -> dict:
+                    few_shot: bool = True, reflect: bool = False) -> dict:
     """
     Make a rollback decision via LLM reasoning.
 
@@ -37,7 +37,8 @@ Input metrics:
     if model:
         kwargs["model"] = model
 
-    result = run_agent_skill(
+    fn = run_agent_skill_with_reflection if reflect else run_agent_skill
+    result = fn(
         prompt=prompt,
         vendor=vendor,
         temperature=temperature,

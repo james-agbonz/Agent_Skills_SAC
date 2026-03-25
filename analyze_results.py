@@ -160,6 +160,7 @@ def load_cases(results_dir: str, vendor_filter: str | None = None) -> list[dict]
                     "case_name": case.get("case_name", ""),
                     "avg_correctness": case.get("avg_correctness", 0.0),
                     "decision_match_rate": case.get("decision_match_rate", 0.0),
+                    "consistency": case.get("consistency", 1.0),  # CLEAR: confidence proxy
                     "field_scores_agg": {
                         f: float(np.mean(v)) for f, v in field_scores_agg.items()
                     },
@@ -336,6 +337,52 @@ def field_failure_analysis(cases: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(records).sort_values("fail_rate", ascending=False)
 
 
+def compute_clear_metrics(cases: list[dict]) -> pd.DataFrame:
+    """
+    Compute CLEAR framework Confidence and Reliability axes from existing run data.
+
+    No re-running required — derived from per-case consistency and correctness
+    already recorded in result JSON files.
+
+    Confidence (Assurance):
+        Mean consistency score across cases per model.
+        consistency = 1 / n_unique_outputs per case.
+        1.0 = model always gives the same answer.  0.2 = 5 different answers across 5 runs.
+
+    Reliability:
+        1.0 - std_dev(avg_correctness across cases) per model.
+        High reliability = stable performance across different test cases.
+        Low reliability = model is unpredictable (great on some cases, terrible on others).
+    """
+    by_model: dict[tuple, dict[str, list]] = defaultdict(lambda: {"consistency": [], "correctness": []})
+
+    for c in cases:
+        key = (c["vendor"], c["model"], c.get("few_shot", True))
+        by_model[key]["consistency"].append(c.get("consistency", 1.0))
+        by_model[key]["correctness"].append(c.get("avg_correctness", 0.0))
+
+    records = []
+    for (vendor, model, few_shot), vals in by_model.items():
+        consistency_vals = vals["consistency"]
+        correctness_vals = vals["correctness"]
+        confidence = float(np.mean(consistency_vals)) if consistency_vals else None
+        reliability = (
+            round(1.0 - float(np.std(correctness_vals)), 4)
+            if len(correctness_vals) >= 2
+            else None
+        )
+        records.append({
+            "vendor": vendor,
+            "model": model,
+            "few_shot": few_shot,
+            "confidence": round(confidence, 4) if confidence is not None else None,
+            "reliability": reliability,
+            "n_cases": len(correctness_vals),
+        })
+
+    return pd.DataFrame(records).sort_values("confidence", ascending=False)
+
+
 def compute_fewshot_delta(
     df_model_fs: pd.DataFrame,
     df_model_zs: pd.DataFrame,
@@ -398,6 +445,7 @@ def build_report(
     cases: list[dict],
     weights: tuple[float, float, float, float],
     vendor_filter: str | None,
+    clear_df: pd.DataFrame | None = None,
 ) -> str:
     lines = []
     alpha, beta, gamma, delta = weights
@@ -584,6 +632,32 @@ def build_report(
             "Run experiments with `--zero-shot` flag to populate this section._\n\n"
         )
 
+    # ── Section 8: CLEAR Confidence & Reliability ─────────────────────────────
+    lines.append("## 8. CLEAR Framework — Confidence & Reliability\n\n")
+    lines.append(
+        "**Confidence** = mean consistency across runs per case "
+        "(1.0 = always the same answer, 0.2 = 5 different answers in 5 runs).\n"
+        "**Reliability** = 1 − std_dev(correctness across cases) "
+        "(1.0 = perfectly stable, lower = unpredictable).\n"
+        "Both derived from existing run data — no re-running required.\n\n"
+    )
+
+    if clear_df is not None and not clear_df.empty:
+        # Show few-shot rows if available, else all
+        display_df = clear_df[clear_df["few_shot"] == True] if (clear_df["few_shot"] == True).any() else clear_df
+        lines.append("| Vendor/Model | Confidence | Reliability | Cases |\n")
+        lines.append("|-------------|-----------|-------------|-------|\n")
+        for _, row in display_df.iterrows():
+            conf = f"{row['confidence']:.3f}" if pd.notna(row.get("confidence")) else "N/A"
+            rel = f"{row['reliability']:.3f}" if pd.notna(row.get("reliability")) else "N/A"
+            lines.append(
+                f"| {row['vendor']}/{row['model'] or 'default'} "
+                f"| {conf} | {rel} | {int(row['n_cases'])} |\n"
+            )
+        lines.append("\n")
+    else:
+        lines.append("_No data available for CLEAR metrics._\n\n")
+
     return "".join(lines)
 
 
@@ -670,8 +744,11 @@ def main():
 
     ranked = compute_composite_scores(df_model_primary, weights)
 
+    # ── CLEAR metrics ──────────────────────────────────────────────────────────
+    clear_df = compute_clear_metrics(cases)
+
     # ── Save analysis.md ──────────────────────────────────────────────────────
-    report = build_report(df, df_model, ranked, cases, weights, args.vendor)
+    report = build_report(df, df_model, ranked, cases, weights, args.vendor, clear_df=clear_df)
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(report)
     print(f"Analysis report saved to {output_path}")
@@ -684,7 +761,15 @@ def main():
         "avg_emissions_per_call_kg_co2", "avg_cost_per_call_usd", "composite_score",
     ]
     available = [c for c in summary_cols if c in ranked.columns]
-    ranked[available].to_csv(csv_path, index=False)
+    ranked_csv = ranked[available].copy()
+
+    # Merge CLEAR metrics into summary CSV
+    if not clear_df.empty:
+        clear_cols = ["vendor", "model", "few_shot", "confidence", "reliability"]
+        clear_merge = clear_df[clear_cols].copy()
+        ranked_csv = ranked_csv.merge(clear_merge, on=["vendor", "model", "few_shot"], how="left")
+
+    ranked_csv.to_csv(csv_path, index=False)
     print(f"Summary CSV saved to     {csv_path}")
 
     # ── Console preview ───────────────────────────────────────────────────────

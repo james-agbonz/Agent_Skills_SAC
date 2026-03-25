@@ -1,0 +1,113 @@
+groups:
+  - name: rollback_decision_rules
+    rules:
+      # Error rate ratio alerts — mirrors deterministic/rollback_decision.py thresholds
+      - alert: HighErrorRateRatio
+        expr: error_rate_after / error_rate_before >= 3.0
+        labels:
+          severity: critical
+          skill: rollback_decision
+          recommended_action: rollback
+        annotations:
+          summary: "Error rate increased by 3x or more — rollback recommended"
+
+      - alert: ElevatedErrorRateRatio
+        expr: error_rate_after / error_rate_before >= 2.0
+        labels:
+          severity: high
+          skill: rollback_decision
+          recommended_action: rollback
+        annotations:
+          summary: "Error rate increased by 2x or more — rollback recommended"
+
+      - alert: AbsoluteHighErrorRate
+        expr: error_rate_after >= 5.0
+        labels:
+          severity: critical
+          skill: rollback_decision
+          recommended_action: rollback
+        annotations:
+          summary: "Absolute error rate exceeds 5% — rollback recommended"
+
+      # Latency alerts
+      - alert: HighLatencyIncrease
+        expr: latency_p95_after / latency_p95_before >= 3.0
+        labels:
+          severity: high
+          skill: rollback_decision
+          recommended_action: rollback
+        annotations:
+          summary: "P95 latency increased by 3x or more"
+
+      - alert: ElevatedLatencyIncrease
+        expr: latency_p95_after / latency_p95_before >= 2.0
+        labels:
+          severity: medium
+          skill: rollback_decision
+          recommended_action: rollback
+        annotations:
+          summary: "P95 latency increased by 2x or more"
+
+      # CPU alerts
+      - alert: CriticalCPUUsage
+        expr: cpu_usage >= 90
+        labels:
+          severity: critical
+          skill: rollback_decision
+          recommended_action: rollback
+        annotations:
+          summary: "CPU usage at or above 90%"
+
+      - alert: HighCPUUsage
+        expr: cpu_usage >= 85
+        labels:
+          severity: high
+          skill: rollback_decision
+          recommended_action: rollback
+        annotations:
+          summary: "CPU usage at or above 85%"
+
+  - name: failure_analysis_rules
+    rules:
+      - alert: DependencyError
+        expr: build_exit_code == 1 and on() vector(1)
+        labels:
+          severity: high
+          skill: failure_analysis
+          category: dependency_error
+        annotations:
+          summary: "Build failed — likely dependency/import error"
+
+      - alert: TimeoutError
+        expr: build_exit_code == 124
+        labels:
+          severity: medium
+          skill: failure_analysis
+          category: timeout
+        annotations:
+          summary: "Build timed out (exit code 124)"
+
+      - alert: PermissionError
+        expr: build_exit_code == 126
+        labels:
+          severity: medium
+          skill: failure_analysis
+          category: permission_error
+        annotations:
+          summary: "Build failed due to permission denied (exit code 126)"
+
+  - name: agent_api_rules
+    rules:
+      - alert: HighAgentLatency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{handler="/run"}[5m])) > 30
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent /run endpoint P95 latency > 30s"
+
+      - alert: HighAgentErrorRate
+        expr: rate(http_requests_total{handler="/run", status=~"5.."}[5m]) / rate(http_requests_total{handler="/run"}[5m]) > 0.05
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent API error rate > 5%"
