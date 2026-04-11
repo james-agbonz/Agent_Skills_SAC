@@ -338,6 +338,99 @@ def metrics():
         return {"status": "prometheus_fastapi_instrumentator not installed"}
 
 
+@app.get("/reward-sensitivity")
+def reward_sensitivity():
+    """
+    Compute composite reward scores per model across 5 presets for radar chart.
+
+    Returns:
+      { presets: [...], models: [{ model, label, scores: {preset: value} }, ...] }
+    """
+    REWARD_PRESETS = {
+        "accuracy": (0.70, 0.10, 0.10, 0.10),
+        "speed":    (0.30, 0.50, 0.10, 0.10),
+        "cost":     (0.30, 0.10, 0.50, 0.10),
+        "green":    (0.30, 0.10, 0.10, 0.50),
+        "balanced": (0.50, 0.20, 0.15, 0.15),
+    }
+
+    os.makedirs(RESULTS_DIR, exist_ok=True)
+    files = glob.glob(os.path.join(RESULTS_DIR, "comparative_study_*.json"))
+
+    # Aggregate metrics per (vendor, model) across all few_shot=True result rows
+    model_metrics: Dict[str, Dict[str, list]] = {}
+    for fpath in files:
+        try:
+            with open(fpath) as fh:
+                data = json.load(fh)
+        except Exception:
+            continue
+        for row in data.get("results", []):
+            if not row.get("few_shot", True):
+                continue
+            s = row.get("summary", {})
+            key = f"{row.get('vendor', '')}/{row.get('model', '')}"
+            if key not in model_metrics:
+                model_metrics[key] = {
+                    "correctness": [], "lat_ratio": [], "cost": [], "co2": [],
+                    "vendor": row.get("vendor", ""),
+                    "model": row.get("model", ""),
+                }
+            model_metrics[key]["correctness"].append(s.get("avg_correctness", 0) or 0)
+            det = s.get("avg_det_latency_ms") or 0
+            agent = s.get("avg_agent_latency_ms") or 0
+            model_metrics[key]["lat_ratio"].append(agent / det if det > 0 else 1.0)
+            model_metrics[key]["cost"].append(s.get("avg_cost_per_call_usd") or 0)
+            model_metrics[key]["co2"].append(s.get("avg_emissions_per_call_kg_co2") or 0)
+
+    if not model_metrics:
+        return {"presets": list(REWARD_PRESETS.keys()), "models": []}
+
+    # Compute per-model averages
+    agg: Dict[str, Dict[str, float]] = {}
+    for key, m in model_metrics.items():
+        agg[key] = {
+            "correctness": sum(m["correctness"]) / len(m["correctness"]),
+            "lat_ratio":   sum(m["lat_ratio"])   / len(m["lat_ratio"]),
+            "cost":        sum(m["cost"])         / len(m["cost"]),
+            "co2":         sum(m["co2"])          / len(m["co2"]),
+            "vendor":      m["vendor"],
+            "model":       m["model"],
+        }
+
+    keys = list(agg.keys())
+
+    def _minmax(field: str) -> Dict[str, float]:
+        vals = [agg[k][field] for k in keys]
+        lo, hi = min(vals), max(vals)
+        if hi == lo:
+            return {k: 0.5 for k in keys}
+        return {k: (agg[k][field] - lo) / (hi - lo) for k in keys}
+
+    correctness_n = _minmax("correctness")
+    lat_ratio_n   = _minmax("lat_ratio")
+    cost_n        = _minmax("cost")
+    co2_n         = _minmax("co2")
+
+    models_out = []
+    for key in keys:
+        scores = {}
+        for preset, (alpha, beta, gamma, delta) in REWARD_PRESETS.items():
+            raw = (
+                alpha * correctness_n[key]
+                - beta  * lat_ratio_n[key]
+                - gamma * cost_n[key]
+                - delta * co2_n[key]
+            )
+            # Shift to [0, 1] range: theoretical min is -(beta+gamma+delta), max is alpha
+            scores[preset] = round(max(0.0, min(1.0, (raw + 1) / 2)), 4)
+        model_id = agg[key]["model"] or key
+        label = model_id.split("/")[-1] if "/" in model_id else model_id
+        models_out.append({"model": model_id, "label": label, "scores": scores})
+
+    return {"presets": list(REWARD_PRESETS.keys()), "models": models_out}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "prometheus_available": _prometheus.is_available()}

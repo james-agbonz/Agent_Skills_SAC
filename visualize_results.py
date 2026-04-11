@@ -16,6 +16,8 @@ Usage:
     python visualize_results.py --results-dir results/ --output-dir charts/ --vendor nvidia
 """
 
+from __future__ import annotations
+
 import argparse
 import glob
 import json
@@ -743,6 +745,114 @@ def plot_reward_sensitivity_fewshot(df: pd.DataFrame, output_dir: str):
     print(f"  Saved: {out}")
 
 
+# ── Chart 9: Reward Sensitivity Radar (Spider) ───────────────────────────────
+
+def plot_reward_sensitivity_radar(df: pd.DataFrame, output_dir: str):
+    """
+    Spider / radar chart: composite score per model across 5 reward presets.
+
+    Each spoke = one preset; each polygon = one model.
+    """
+    df_fs = df[df["few_shot"] == True].copy()
+    if df_fs.empty:
+        df_fs = df.copy()
+
+    # Aggregate per model across all skills (avg)
+    agg = (
+        df_fs.groupby("display_name")
+        .agg(
+            avg_correctness=("avg_correctness", "mean"),
+            avg_agent_latency_ms=("avg_agent_latency_ms", "mean"),
+            avg_det_latency_ms=("avg_det_latency_ms", "mean"),
+            avg_cost_per_call_usd=("avg_cost_per_call_usd", "mean"),
+            avg_emissions_per_call_kg_co2=("avg_emissions_per_call_kg_co2", "mean"),
+        )
+        .reset_index()
+    )
+
+    if agg.empty or len(agg) < 2:
+        print("  Skipping radar chart: need at least 2 models")
+        return
+
+    agg["lat_ratio"] = agg["avg_agent_latency_ms"] / agg["avg_det_latency_ms"].clip(lower=0.001)
+    agg["avg_cost_per_call_usd"] = agg["avg_cost_per_call_usd"].fillna(0.0)
+
+    correctness_n = _normalize_series(agg["avg_correctness"])
+    lat_ratio_n   = _normalize_series(agg["lat_ratio"])
+    cost_n        = _normalize_series(agg["avg_cost_per_call_usd"])
+    co2_n         = _normalize_series(agg["avg_emissions_per_call_kg_co2"])
+
+    preset_names = list(REWARD_PRESETS.keys())
+    n_presets = len(preset_names)
+    angles = np.linspace(0, 2 * np.pi, n_presets, endpoint=False).tolist()
+    angles += angles[:1]  # close the polygon
+
+    fig, ax = plt.subplots(figsize=(7, 7), subplot_kw={"polar": True})
+    fig.patch.set_facecolor("#0f172a")
+    ax.set_facecolor("#1e293b")
+
+    ax.set_theta_offset(np.pi / 2)
+    ax.set_theta_direction(-1)
+    ax.set_xticks(angles[:-1])
+    ax.set_xticklabels(preset_names, fontsize=11, color="#94a3b8")
+    ax.set_ylim(0, 1)
+    ax.set_yticks([0.25, 0.50, 0.75, 1.0])
+    ax.set_yticklabels(["0.25", "0.50", "0.75", "1.0"], fontsize=7, color="#64748b")
+    ax.yaxis.set_tick_params(labelcolor="#64748b")
+    ax.grid(color="#334155", linewidth=0.8)
+    ax.spines["polar"].set_color("#334155")
+
+    colors = PALETTE
+
+    for i, row in agg.iterrows():
+        scores = []
+        for preset, (alpha, beta, gamma, delta) in REWARD_PRESETS.items():
+            raw = (
+                alpha * correctness_n.iloc[i]
+                - beta  * lat_ratio_n.iloc[i]
+                - gamma * cost_n.iloc[i]
+                - delta * co2_n.iloc[i]
+            )
+            scores.append(max(0.0, min(1.0, (raw + 1) / 2)))
+        scores += scores[:1]  # close polygon
+
+        color = colors[i % len(colors)]
+        ax.plot(angles, scores, color=color, linewidth=2, linestyle="solid")
+        ax.fill(angles, scores, color=color, alpha=0.12)
+        # Label at peak
+        peak_idx = scores.index(max(scores[:-1]))
+        ax.annotate(
+            row["display_name"].split("/")[-1][:14],
+            xy=(angles[peak_idx], scores[peak_idx]),
+            fontsize=7, color=color,
+            ha="center", va="bottom",
+        )
+
+    # Legend
+    handles = [
+        mpatches.Patch(color=colors[i % len(colors)], label=row["display_name"].split("/")[-1][:18])
+        for i, row in agg.iterrows()
+    ]
+    ax.legend(
+        handles=handles, loc="upper right",
+        bbox_to_anchor=(1.35, 1.15),
+        fontsize=8, framealpha=0.3,
+        labelcolor="#cbd5e1",
+        facecolor="#1e293b", edgecolor="#334155",
+    )
+
+    ax.set_title(
+        "Reward Sensitivity — Spider Chart\nComposite score per model across reward presets",
+        fontsize=11, color="#e2e8f0", pad=18,
+    )
+
+    fig.tight_layout()
+    out = os.path.join(output_dir, "reward_sensitivity_radar.png")
+    fig.savefig(out, dpi=150, bbox_inches="tight", facecolor=fig.get_facecolor())
+    plt.close(fig)
+    print(f"  Saved: {out}")
+
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
@@ -753,6 +863,8 @@ def main():
                         help="Output directory for PNG files")
     parser.add_argument("--vendor", default=None,
                         help="Filter to a specific vendor (e.g. nvidia, claude)")
+    parser.add_argument("--radar-only", action="store_true",
+                        help="Generate only the reward sensitivity radar (spider) chart")
     args = parser.parse_args()
 
     results_dir = os.path.join(os.path.dirname(__file__), args.results_dir)
@@ -772,6 +884,11 @@ def main():
           f"[FS={fs_count}, ZS={zs_count}]\n")
     print("Generating charts:")
 
+    if args.radar_only:
+        plot_reward_sensitivity_radar(df, output_dir)
+        print(f"\nRadar chart saved to {output_dir}/")
+        return
+
     plot_correctness_bars(df, output_dir)
     plot_latency_comparison(df, output_dir)
     plot_temperature_sweep(df, output_dir)
@@ -780,6 +897,7 @@ def main():
     plot_fewshot_vs_zeroshot_correctness(df, output_dir)
     plot_fewshot_delta_ranking(df, output_dir)
     plot_reward_sensitivity_fewshot(df, output_dir)
+    plot_reward_sensitivity_radar(df, output_dir)
 
     print(f"\nAll charts saved to {output_dir}/")
 
